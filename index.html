@@ -2,7 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<!-- Phone install: an icon on the home screen, full screen, sideways -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="theme-color" content="#07061a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Doom Ball">
 <title>Doom Ball</title>
 <meta name="claude:search" content="Doom Ball: a 3D cartoon basketball game in the browser, played in a glowing arena with a crowd and a broadcast-style camera. Pick 1-on-1 or 3-on-3, and play against the computer or a second player, using keyboard or a game controller. Grab the ball, shoot at the hoop with a chance based on distance, and race to 10 points. Computer-controlled players chase the ball, dribble, shoot, steal and guard, with Easy, Normal and Hard levels. Game modes: Classic, Timed, Dunk only, Peel mayhem, Moon gravity, Tilt zone and Custom rules. A space-station basketball arena with a red and blue court and a crowd of cheering aliens. Play as Big Nanner, a banana basketball star who hops on his stem, shouts "NANNERS!" when he shoots, and leaves banana peels that the other team slips on. Pass, switch players, and use game controllers. Similar to arcade basketball games.">
 <style>
@@ -73,6 +82,33 @@
   #bar button{background:#262b55;color:var(--ink);border:2px solid #3a417a;border-radius:8px;padding:6px 12px;cursor:pointer;font-weight:600}
   .padfocus{outline:3px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 7px #ffd23d88}
   .pill{display:inline-block;background:#262b55;border-radius:6px;padding:2px 7px;border:1px solid #3a417a;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+  /* ===== Phones and tablets (only when the screen is a touch screen) ===== */
+  html.touch,html.touch body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html.touch body{padding:0;justify-content:center;background:#000}
+  html.touch h1,html.touch .sub,html.touch #bar{display:none!important}
+  html.touch #wrap{width:min(100vw,calc(100dvh * 16 / 9));max-width:none;border-radius:0;box-shadow:none;margin:auto}
+  #touch{position:absolute;inset:0;z-index:4;display:none;pointer-events:none;-webkit-tap-highlight-color:transparent}
+  html.touch #touch.on{display:block}
+  #touch .zone{position:absolute;left:0;top:14%;width:48%;height:86%;pointer-events:auto}
+  #touch .stick{position:absolute;width:23cqw;height:23cqw;max-width:150px;max-height:150px;margin:0;border-radius:50%;transform:translate(-50%,-50%);
+    border:2px solid #4df2ff88;background:radial-gradient(circle,#4df2ff22,#0000 70%);display:none}
+  #touch .knob{position:absolute;left:50%;top:50%;width:42%;height:42%;border-radius:50%;transform:translate(-50%,-50%);background:#4df2ffcc;box-shadow:0 0 14px #4df2ff}
+  #touch .hint-stick{position:absolute;left:12%;bottom:16%;width:13cqw;height:13cqw;max-width:100px;max-height:100px;border-radius:50%;border:2px dashed #4df2ff55;transform:translate(-50%,50%);
+    color:#4df2ff88;font:700 1.6cqw system-ui;display:flex;align-items:center;justify-content:center;text-align:center}
+  #touch .btn{position:absolute;pointer-events:auto;border-radius:50%;border:2px solid #fff6;color:#fff;font:800 1.9cqw system-ui,sans-serif;letter-spacing:.04em;
+    display:flex;align-items:center;justify-content:center;text-shadow:0 1px 2px #000;box-shadow:0 0 12px #0008,inset 0 0 10px #fff3}
+  #touch .btn.down{transform:scale(.9);filter:brightness(1.5)}
+  #touch .b-shoot{right:5%;bottom:9%;width:15cqw;height:15cqw;background:#ff3dbeb0;font-size:2.4cqw}
+  #touch .b-pass{right:21%;bottom:6%;width:10cqw;height:10cqw;background:#3d8bffb0}
+  #touch .b-jump{right:6%;bottom:36%;width:10cqw;height:10cqw;background:#7cff6bb0;color:#08240a;text-shadow:none}
+  #touch .b-power{right:20%;bottom:25%;width:9cqw;height:9cqw;background:#ffd23db0;color:#2a1a00;text-shadow:none}
+  #touch .b-switch{right:31%;bottom:20%;width:8cqw;height:8cqw;background:#9a5bffb0}
+  #touch .top{position:absolute;top:2%;width:6cqw;height:6cqw;border-radius:12px;font-size:2.6cqw;background:#0b0d20b0;border-color:#4df2ff66}
+  #touch .b-pause{left:1.5%}#touch .b-cam{right:9%}#touch .b-menu{right:1.5%}
+  #turn{display:none;position:fixed;inset:0;z-index:99;background:#07061a;color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:700 20px system-ui;gap:14px;padding:20px}
+  #turn .ph{width:54px;height:90px;border:4px solid #4df2ff;border-radius:10px;animation:turnit 1.8s ease-in-out infinite}
+  @keyframes turnit{40%,70%{transform:rotate(-90deg)}}
+  @media (orientation:portrait){html.touch #turn{display:flex}}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -92,6 +128,19 @@
 <div id="wrap">
   <canvas id="game" width="960" height="540" aria-label="3D basketball arena"></canvas>
   <canvas id="hud" width="960" height="540"></canvas>
+  <!-- Touch controls (only shown on phones and tablets, during a game) -->
+  <div id="touch" aria-hidden="true">
+    <div class="zone"><div class="stick"><div class="knob"></div></div></div>
+    <div class="hint-stick">MOVE</div>
+    <div class="btn b-shoot" data-act="shoot">SHOOT</div>
+    <div class="btn b-pass" data-act="pass">PASS</div>
+    <div class="btn b-jump" data-act="jump">JUMP</div>
+    <div class="btn b-power" data-act="power">POWER</div>
+    <div class="btn b-switch" data-act="switch">SWITCH</div>
+    <div class="btn top b-pause" data-cmd="pause">&#10074;&#10074;</div>
+    <div class="btn top b-cam" data-cmd="cam">&#127909;</div>
+    <div class="btn top b-menu" data-cmd="menu">&#9776;</div>
+  </div>
   <div id="locker">
     <div class="lk-panel">
       <div class="lk-top"><h2>LOCKER ROOM</h2><div class="lk-coins">🪙 <span id="lkCoins">0</span></div></div>
@@ -1626,9 +1675,75 @@ function padsFor(who) {
   return pads[1] ? [pads[1]] : [];
 }
 
+/* ----- Touch controls: a thumb stick on the left, buttons on the right. They act just like Player 1's keys. ----- */
+const IS_TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+const touchPad = { x: 0, y: 0, act: { shoot: false, pass: false, switch: false, power: false, jump: false } };
+function setupTouch() {
+  const box = document.getElementById("touch");
+  if (!IS_TOUCH || !box || !box.querySelector) return;
+  document.documentElement.classList.add("touch");
+  const zone = box.querySelector(".zone"), stick = box.querySelector(".stick"), knob = box.querySelector(".knob"), hint = box.querySelector(".hint-stick");
+  let stickId = null, ox = 0, oy = 0;
+  const radius = () => Math.max(40, stick.offsetWidth * 0.42);       // how far the knob can travel
+  zone.addEventListener("pointerdown", e => {
+    if (stickId !== null) return;
+    stickId = e.pointerId; zone.setPointerCapture(e.pointerId);
+    const r = zone.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
+    stick.style.left = ox + "px"; stick.style.top = oy + "px"; stick.style.display = "block"; hint.style.display = "none";
+    knob.style.transform = "translate(-50%,-50%)"; e.preventDefault();
+  });
+  zone.addEventListener("pointermove", e => {
+    if (e.pointerId !== stickId) return;
+    const r = zone.getBoundingClientRect(), R = radius();
+    let dx = e.clientX - r.left - ox, dy = e.clientY - r.top - oy;
+    const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+    const m = Math.min(1, d / R);
+    if (m < 0.15) { touchPad.x = 0; touchPad.y = 0; }                  // a little dead zone in the middle
+    else { touchPad.x = dx / (d || 1) * m; touchPad.y = dy / (d || 1) * m; }
+  });
+  const endStick = e => {
+    if (e.pointerId !== stickId) return;
+    stickId = null; touchPad.x = 0; touchPad.y = 0; stick.style.display = "none";
+  };
+  zone.addEventListener("pointerup", endStick); zone.addEventListener("pointercancel", endStick);
+  box.querySelectorAll(".btn").forEach(b => {
+    const act = b.dataset.act, cmd = b.dataset.cmd;
+    b.addEventListener("pointerdown", e => {
+      e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add("down");
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) { /* no buzz, fine */ }
+      if (act) touchPad.act[act] = true;
+      if (cmd === "pause") togglePause();
+      if (cmd === "cam") toggleCamera();
+      if (cmd === "menu") showMenu();
+    });
+    const up = () => { b.classList.remove("down"); if (act) touchPad.act[act] = false; };
+    b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
+  });
+  // Phones: go full screen and lock sideways on the first tap (Android; on iPhone, add it to the home screen instead)
+  const goFull = () => {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).then(() => {
+      const so = window.screen && window.screen.orientation; if (so && so.lock) so.lock("landscape").catch(() => {});
+    }).catch(() => {});
+  };
+  addEventListener("pointerdown", goFull, { once: true });
+  document.addEventListener("contextmenu", e => e.preventDefault());   // no "copy / save image" pop-ups from a long press
+}
+let touchShown = null;
+function updateTouchUI() {                           // show the touch buttons only while a game is on
+  if (!IS_TOUCH) return;
+  const box = document.getElementById("touch"); if (!box || !box.classList) return;
+  const show = screen === "game";
+  if (show !== touchShown) { box.classList.toggle("on", show); touchShown = show; }
+  if (show) { const sw = box.querySelector(".b-switch"); if (sw) sw.style.display = settings.teamSize > 1 ? "flex" : "none"; }
+  else { touchPad.x = touchPad.y = 0; for (const k in touchPad.act) touchPad.act[k] = false; }   // let go of everything between games
+}
+
 // Work out which way a player wants to go: returns {x, y}
 function readInput(who) {
   let x = 0, y = 0;
+  if (who === "p1") { x += touchPad.x; y += touchPad.y; }        // the touch stick drives Player 1
   // Keyboard: Player 1 uses WASD, Player 2 uses arrows.
   // Vs the computer, Player 1 can use either one.
   const useWASD  = who === "p1";
@@ -1667,6 +1782,7 @@ function readAction(who, action) {
   const k = ACTION_KEYS[action];
   const list = who === "p1" ? k.p1.concat(settings.opponent === "cpu" ? k.cpuExtra : []) : k.p2;
   if (list.some(code => keys.has(code))) return true;
+  if (who === "p1" && touchPad.act[action]) return true;          // touch buttons
   return padsFor(who).some(pad => PAD_BUTTONS[action].some(i => padButton(pad, i)));
 }
 function readShoot(who) { return readAction(who, "shoot"); }
@@ -1704,7 +1820,8 @@ try {
   menu.innerHTML = '<div class="card"><h2>Oops</h2><p>This browser could not start 3D graphics (WebGL).</p></div>';
   throw err;
 }
-const PR = Math.min(Math.max(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 1.5), 2);   // sharp on any screen (at least 1.5x)
+const PR = (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) ? Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 1.5)
+  : Math.min(Math.max(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, 1.5), 2);   // sharp on any screen (phones: a bit lighter)   // sharp on any screen (at least 1.5x)
 renderer.setPixelRatio(PR);
 renderer.setSize(W, H, false);
 renderer.setClearColor(0x04051a);   // deep space
@@ -3008,7 +3125,7 @@ try {
 } catch (err) { ENV_TEX = null; }
 const GFX_KEY = "doomBallGfx";
 let gfxMode = "fancy";
-try { if (localStorage.getItem(GFX_KEY) === "fast") gfxMode = "fast"; } catch (err) { /* fine */ }
+try { const g = localStorage.getItem(GFX_KEY); if (g === "fast" || (!g && IS_TOUCH)) gfxMode = "fast"; } catch (err) { /* fine */ }   // phones start on Fast
 function applyGraphics(mode) {
   gfxMode = mode === "fast" ? "fast" : "fancy";
   const fancy = gfxMode === "fancy";
@@ -4154,6 +4271,7 @@ function drawWinScreen(c) {
 let lastNow = null, leftover = 0, devFreeze = false;
 let fpsCount = 0, fpsT = 0, fpsShown = 0;
 function frame(now) {
+  updateTouchUI();
   fpsCount++; if (now - fpsT > 1000) { fpsShown = Math.round(fpsCount * 1000 / (now - fpsT)); fpsCount = 0; fpsT = now; }
   const dtMs = lastNow === null ? 16.7 : Math.min(now - lastNow, 100);
   lastNow = now;
@@ -4447,6 +4565,11 @@ speedInput.addEventListener("input", () => {
 speedInput.addEventListener("change", () => speedInput.blur());
 
 setupGame();
+setupTouch();
+// Offline play: remember the game's files once it has loaded (only on a real web address, like the GitHub link)
+if (typeof navigator !== "undefined" && navigator.serviceWorker && typeof location !== "undefined" && /^https:$/.test(location.protocol) && /github\.io$/.test(location.hostname)) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 requestAnimationFrame(frame);
 if (typeof window !== "undefined") window.__dbgInfo = () => "fps: " + fpsShown + " | models: " + Object.keys(MODELS).map(k => k + (MODELS[k].scene ? "+" : "-")).join(" ") + " | gfx: " + gfxMode + " | glow: " + !!composer + " | mirror: " + !!floorMirror + " | crowd: " + (crowd ? crowd.aliens.length : 0) + " | B look: " + JSON.stringify(loadouts.B);
 // Developer keys: F8 starts a game, F9 makes everyone jump, F10 freezes the action, F2 changes team B's character, F4 close-up camera
@@ -4465,5 +4588,6 @@ addEventListener("keydown", e => {
   if (e.code === "F4") { e.preventDefault(); camMode = camMode === "showcase" ? "broadcast" : "showcase"; }
 });
 </script>
+<div id="turn"><div class="ph"></div>Turn your phone sideways to play</div>
 </body>
 </html>
