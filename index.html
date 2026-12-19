@@ -87,6 +87,7 @@
   html.touch body{padding:0;justify-content:center;background:#000}
   html.touch h1,html.touch .sub,html.touch #bar{display:none!important}
   html.touch #wrap{width:min(100vw,calc(100dvh * 16 / 9));max-width:none;border-radius:0;box-shadow:none;margin:auto}
+  #menu,.lk-panel{touch-action:pan-y}
   #touch{position:absolute;inset:0;z-index:4;display:none;pointer-events:none;-webkit-tap-highlight-color:transparent}
   html.touch #touch.on{display:block}
   #touch .zone{position:absolute;left:0;top:14%;width:48%;height:86%;pointer-events:auto}
@@ -104,7 +105,7 @@
   #touch .b-power{right:20%;bottom:25%;width:9cqw;height:9cqw;background:#ffd23db0;color:#2a1a00;text-shadow:none}
   #touch .b-switch{right:31%;bottom:20%;width:8cqw;height:8cqw;background:#9a5bffb0}
   #touch .top{position:absolute;top:2%;width:6cqw;height:6cqw;border-radius:12px;font-size:2.6cqw;background:#0b0d20b0;border-color:#4df2ff66}
-  #touch .b-pause{left:1.5%}#touch .b-cam{right:9%}#touch .b-menu{right:1.5%}
+  #touch .b-pause{right:16.5%}#touch .b-cam{right:9%}#touch .b-menu{right:1.5%}
   #turn{display:none;position:fixed;inset:0;z-index:99;background:#07061a;color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;font:700 20px system-ui;gap:14px;padding:20px}
   #turn .ph{width:54px;height:90px;border:4px solid #4df2ff;border-radius:10px;animation:turnit 1.8s ease-in-out infinite}
   @keyframes turnit{40%,70%{transform:rotate(-90deg)}}
@@ -1684,10 +1685,11 @@ function setupTouch() {
   document.documentElement.classList.add("touch");
   const zone = box.querySelector(".zone"), stick = box.querySelector(".stick"), knob = box.querySelector(".knob"), hint = box.querySelector(".hint-stick");
   let stickId = null, ox = 0, oy = 0;
+  touchReset = () => { stickId = null; stick.style.display = "none"; box.querySelectorAll(".btn").forEach(b => b.classList.remove("down")); };
   const radius = () => Math.max(40, stick.offsetWidth * 0.42);       // how far the knob can travel
   zone.addEventListener("pointerdown", e => {
     if (stickId !== null) return;
-    stickId = e.pointerId; zone.setPointerCapture(e.pointerId);
+    stickId = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
     const r = zone.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
     stick.style.left = ox + "px"; stick.style.top = oy + "px"; stick.style.display = "block"; hint.style.display = "none";
     knob.style.transform = "translate(-50%,-50%)"; e.preventDefault();
@@ -1706,11 +1708,12 @@ function setupTouch() {
     if (e.pointerId !== stickId) return;
     stickId = null; touchPad.x = 0; touchPad.y = 0; stick.style.display = "none";
   };
-  zone.addEventListener("pointerup", endStick); zone.addEventListener("pointercancel", endStick);
+  zone.addEventListener("pointerup", endStick); zone.addEventListener("pointercancel", endStick); zone.addEventListener("lostpointercapture", endStick);
+  addEventListener("pointerup", endStick);                       // a finger lifted anywhere still lets go of the stick
   box.querySelectorAll(".btn").forEach(b => {
     const act = b.dataset.act, cmd = b.dataset.cmd;
     b.addEventListener("pointerdown", e => {
-      e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add("down");
+      e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } b.classList.add("down");
       if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) { /* no buzz, fine */ }
       if (act) touchPad.act[act] = true;
       if (cmd === "pause") togglePause();
@@ -1730,14 +1733,15 @@ function setupTouch() {
   addEventListener("pointerdown", goFull, { once: true });
   document.addEventListener("contextmenu", e => e.preventDefault());   // no "copy / save image" pop-ups from a long press
 }
-let touchShown = null;
+let touchShown = null, touchReset = null;
 function updateTouchUI() {                           // show the touch buttons only while a game is on
   if (!IS_TOUCH) return;
   const box = document.getElementById("touch"); if (!box || !box.classList) return;
   const show = screen === "game";
-  if (show !== touchShown) { box.classList.toggle("on", show); touchShown = show; }
+  if (show === touchShown) return;
+  box.classList.toggle("on", show); touchShown = show;
   if (show) { const sw = box.querySelector(".b-switch"); if (sw) sw.style.display = settings.teamSize > 1 ? "flex" : "none"; }
-  else { touchPad.x = touchPad.y = 0; for (const k in touchPad.act) touchPad.act[k] = false; }   // let go of everything between games
+  else { touchPad.x = touchPad.y = 0; for (const k in touchPad.act) touchPad.act[k] = false; if (touchReset) touchReset(); }   // let go of everything between games
 }
 
 // Work out which way a player wants to go: returns {x, y}
@@ -3875,7 +3879,7 @@ function lockerCamera(now) {
 
 
 /* ----- Camera: broadcast view from the sideline, or straight from above ----- */
-let camMode = "broadcast";
+let camMode = IS_TOUCH ? "action" : "broadcast";   // phones start close-up, so the players are big enough to see
 const camPos = new THREE.Vector3(480, 450, 1040);
 const camLook = new THREE.Vector3(480, 0, 290);
 camera.position.copy(camPos);
@@ -4150,7 +4154,7 @@ function drawHUD() {
     c.font = "bold 13px system-ui"; c.textAlign = al; c.fillText(txt, who === "p1" ? 18 : W - 18, H - 42);
   }
   c.font = "12px system-ui"; c.fillStyle = "#c9d0ff"; c.textAlign = "center";
-  c.fillText(rulesLine() + "   |   Camera: C   |   Pause: P", 480, 528);
+  c.fillText(rulesLine() + (IS_TOUCH ? "" : "   |   Camera: C   |   Pause: P"), 480, 528);
 
   // "P1" / "P2" tags above the players people are steering. If they have the ball: show the shot chance!
   for (const p of players) {
