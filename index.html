@@ -1678,11 +1678,14 @@ function padsFor(who) {
 
 /* ----- Touch controls: a thumb stick on the left, buttons on the right. They act just like Player 1's keys. ----- */
 const IS_TOUCH = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+let touchOn = IS_TOUCH;                                // phones and tablets start in touch mode; touchscreen laptops switch on at the first finger
 const touchPad = { x: 0, y: 0, act: { shoot: false, pass: false, switch: false, power: false, jump: false } };
 function setupTouch() {
   const box = document.getElementById("touch");
-  if (!IS_TOUCH || !box || !box.querySelector) return;
-  document.documentElement.classList.add("touch");
+  if (!box || !box.querySelector || typeof addEventListener !== "function") return;
+  const turnOn = () => { if (touchOn) return; touchOn = true; document.documentElement.classList.add("touch"); touchShown = null; };
+  if (touchOn) document.documentElement.classList.add("touch");
+  addEventListener("pointerdown", e => { if (e.pointerType === "touch") turnOn(); }, true);   // a finger on the screen = touch mode
   const zone = box.querySelector(".zone"), stick = box.querySelector(".stick"), knob = box.querySelector(".knob"), hint = box.querySelector(".hint-stick");
   let stickId = null, ox = 0, oy = 0;
   touchReset = () => { stickId = null; stick.style.display = "none"; box.querySelectorAll(".btn").forEach(b => b.classList.remove("down")); };
@@ -1730,12 +1733,12 @@ function setupTouch() {
       const so = window.screen && window.screen.orientation; if (so && so.lock) so.lock("landscape").catch(() => {});
     }).catch(() => {});
   };
-  addEventListener("pointerdown", goFull, { once: true });
+  addEventListener("pointerdown", e => { if (e.pointerType === "touch" || IS_TOUCH) goFull(); }, { once: true });
   document.addEventListener("contextmenu", e => e.preventDefault());   // no "copy / save image" pop-ups from a long press
 }
 let touchShown = null, touchReset = null;
 function updateTouchUI() {                           // show the touch buttons only while a game is on
-  if (!IS_TOUCH) return;
+  if (!touchOn) return;
   const box = document.getElementById("touch"); if (!box || !box.classList) return;
   const show = screen === "game";
   if (show === touchShown) return;
