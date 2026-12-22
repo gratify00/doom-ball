@@ -411,6 +411,7 @@ const CHARACTERS = {
   // ---- Legendary ----
   bear:    { label: "Bruno",    shout: null, power: "smoosh", pname: "Smoosh Slam",  rar: "legendary", cost: 600, pcost: 400, icon: "🐻", scale: 1.3, hat: { y: 68, z: 0, s: 1.05 }, face: { y: 50, z: 19 }, jr: 22.6, jy: 32 },
   dragon:  { label: "Nova",     shout: null, power: "nova",   pname: "Supernova",    rar: "legendary", ach: "wins10", pcost: 400, icon: "🐉", hat: { y: 61, z: 0, s: 0.9 }, face: { y: 40, z: 19 }, jr: 19.2 },
+  steam:   { label: "Sizzle",   shout: "SIZZLE!", power: "steam", pname: "Steam Blast", rar: "legendary", pcost: 0, icon: "\u2668\ufe0f", hat: { y: 72, z: 0, s: 1 }, face: { y: 56, z: 15 }, jr: 18.4 },   // Brandon's own: half water, half fire (free!)
   king:    { label: "King Cosmo", shout: null, power: "timestop", pname: "Time Stop", rar: "legendary", ach: "hard3", pcost: 400, icon: "👑", hat: { y: 70, z: 0, s: 0.95 }, face: { y: 41, z: 24.5 }, jr: 20.2 },
 };
 const RARITIES = { starter: ["Starter", "#9aa3d0"], common: ["Common", "#b8c0d8"], rare: ["Rare", "#4da6ff"], epic: ["Epic", "#c46bff"], legendary: ["Legendary", "#ffc400"] };
@@ -434,6 +435,7 @@ const POWERS = {
   slow:     { desc: "The other team moves in slow motion.", cd: 960 },
   nova:     { desc: "Your next shot can't miss AND is worth triple points.", cd: 1200 },
   timestop: { desc: "Freeze the whole other team for a few seconds.", cd: 1500 },
+  steam:    { desc: "Water + fire = STEAM! A burst of steam freezes nearby players, and your next shot is worth double.", cd: 960 },
 };
 function characterKind(team) {
   const k = (typeof loadouts !== "undefined" && loadouts[team] && loadouts[team].char) || (team === "A" ? CONFIG.TEAM_A_CHARACTER : CONFIG.TEAM_B_CHARACTER);
@@ -867,6 +869,11 @@ function usePower(p) {
     for (const q of foes) if (dist(q) < range) hit(q, () => { q.freeze = steps; addPopup(fx === "timestop" ? "TIME STOP!" : "FROZEN!", q.x, q.y, "#9fe8ff", 26); });
     say(ch.pname.toUpperCase() + "!", "#9fe8ff");
   }
+  else if (fx === "steam") {                         // half water, half fire: freeze whoever is close AND power up the next shot
+    for (const q of foes) if (dist(q) < 170 * lk) hit(q, () => { q.freeze = Math.round(80 * lk); addPopup("STEAMED!", q.x, q.y, "#e8f6ff", 26); });
+    p.next = { sure: false, mult: 2 };
+    say("STEAM BLAST!", "#9fe8ff");
+  }
   else if (fx === "fire" || fx === "sure" || fx === "nova") {
     p.next = { sure: fx !== "fire", mult: fx === "fire" ? 2 : fx === "nova" ? 3 : 1 };
     say(fx === "fire" ? "FIRE SHOT READY!" : fx === "nova" ? "SUPERNOVA READY!" : "MAGIC SHOT READY!", "#ffb347");
@@ -934,6 +941,7 @@ function aiPower(p) {
   else if (fx === "slow") go = foeHas && near(300);
   else if (fx === "timestop") go = foeHas;
   else if (fx === "fire" || fx === "sure" || fx === "nova") go = mine && hoopD < 320;
+  else if (fx === "steam") go = near(130) || (mine && hoopD < 300);
   if (go) usePower(p);
 }
 
@@ -2542,8 +2550,8 @@ const MODELS = {
 };
 // The rest of the cast lives in separate model files next to this page (models/<id>.glb). They load in the background.
 // Each one is built in Blender with the same part names, so this one loader can dress, swing and animate all of them.
-const NEW_CAST = ["alien", "penguin", "bunny", "sprout", "rock", "chick", "snowman", "imp", "robot", "octopus", "ghost", "dino", "wizcat", "cloud", "clock", "bear", "dragon", "king"];
-const MODEL_PFX = { alien: "Bli_", penguin: "Pen_", bunny: "Bun_", sprout: "Spr_", rock: "Rok_", chick: "Chk_", snowman: "Sno_", imp: "Imp_", robot: "Rob_", octopus: "Oct_", ghost: "Gho_", dino: "Din_", wizcat: "Wiz_", cloud: "Clo_", clock: "Clk_", bear: "Bea_", dragon: "Dra_", king: "Kng_" };
+const NEW_CAST = ["steam", "alien", "penguin", "bunny", "sprout", "rock", "chick", "snowman", "imp", "robot", "octopus", "ghost", "dino", "wizcat", "cloud", "clock", "bear", "dragon", "king"];
+const MODEL_PFX = { steam: "Siz_", alien: "Bli_", penguin: "Pen_", bunny: "Bun_", sprout: "Spr_", rock: "Rok_", chick: "Chk_", snowman: "Sno_", imp: "Imp_", robot: "Rob_", octopus: "Oct_", ghost: "Gho_", dino: "Din_", wizcat: "Wiz_", cloud: "Clo_", clock: "Clk_", bear: "Bea_", dragon: "Dra_", king: "Kng_" };
 for (const id of NEW_CAST) MODELS[id] = { url: "models/" + id + ".glb", pfx: MODEL_PFX[id], scale: 25, skin: MODEL_PFX[id] + "skin", legTop: 1.08, auto: true };
 function parseModel(id, md, buffer) {
   new THREE.GLTFLoader().parse(buffer, "", gltf => {
