@@ -2437,7 +2437,7 @@ function makeCharacter(team, kindOverride) {
   else if (CRITTERS[kind]) CRITTERS[kind](critterKit(body, group, parts));
   else if (kind === "alien" && buildBlenderCharacter("alien", team, body, group, parts)) { /* Blip, made in Blender */ }
   else buildBlobOrAlien(kind, team, body, group, parts);
-  group.traverse(o => { if (o.isMesh) { o.castShadow = true; if (ENV_TEX && o.material && o.material.isMeshStandardMaterial && o.material.map == null) { o.material.envMap = ENV_TEX; o.material.envMapIntensity = 0.55; } } });
+  group.traverse(o => { if (o.isMesh) { o.castShadow = true; if (ENV_TEX && o.material && o.material.isMeshStandardMaterial && (o.material.map == null || o.material.userData.hd)) { o.material.envMap = ENV_TEX; o.material.envMapIntensity = 0.55; } } });
   // A ring in the team's color around the feet, so you can tell the teams apart even when both pick the same look
   const teamBand = new THREE.Mesh(new THREE.TorusGeometry(17, 2.2, 6, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(teamColor(team)) }));
   teamBand.rotation.x = Math.PI / 2; teamBand.position.y = 1.6;
@@ -2553,6 +2553,24 @@ const MODELS = {
 const NEW_CAST = ["steam", "alien", "penguin", "bunny", "sprout", "rock", "chick", "snowman", "imp", "robot", "octopus", "ghost", "dino", "wizcat", "cloud", "clock", "bear", "dragon", "king"];
 const MODEL_PFX = { steam: "Siz_", alien: "Bli_", penguin: "Pen_", bunny: "Bun_", sprout: "Spr_", rock: "Rok_", chick: "Chk_", snowman: "Sno_", imp: "Imp_", robot: "Rob_", octopus: "Oct_", ghost: "Gho_", dino: "Din_", wizcat: "Wiz_", cloud: "Clo_", clock: "Clk_", bear: "Bea_", dragon: "Dra_", king: "Kng_" };
 for (const id of NEW_CAST) MODELS[id] = { url: "models/" + id + ".glb", pfx: MODEL_PFX[id], scale: 25, skin: MODEL_PFX[id] + "skin", legTop: 1.08, auto: true };
+// HD characters: sculpted in high detail, with painted pictures (color, bumps, shininess) wrapped onto them.
+// While we test, they only show when the web address ends with ?hd=1
+const HD_CAST = ["dino"];
+const HD_ON = typeof location !== "undefined" && /[?&]hd=1/.test(String(location.search || ""));
+if (HD_ON) for (const id of HD_CAST) MODELS[id].url = "models/" + id + "_hd.glb";
+// A copy of a shape whose picture position wraps around like a soup label (for locker jerseys and patterned skins)
+function wrapGeometry(g) {
+  if (g.userData.wrapped) return g.userData.wrapped;
+  const w = g.clone(), pos = w.attributes.position, uv = new Float32Array(pos.count * 2);
+  w.userData = {}; w.computeBoundingBox();
+  const bb = w.boundingBox, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = Math.atan2(pos.getX(i) - cx, pos.getZ(i) - cz) / (Math.PI * 2) + 0.5 + 0.125;
+    uv[i * 2 + 1] = (pos.getY(i) - bb.min.y) / (bb.max.y - bb.min.y || 1);
+  }
+  w.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return (g.userData.wrapped = w);
+}
 function parseModel(id, md, buffer) {
   new THREE.GLTFLoader().parse(buffer, "", gltf => {
     const mats = new Set();
@@ -2562,6 +2580,11 @@ function parseModel(id, md, buffer) {
       if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0) m.emissive.convertLinearToSRGB();
       if (m.name === md.skin && !md.auto) m.emissive.setHex(id === "banana" ? 0x3a2a00 : 0x0a2a10);   // a little glow, like the old versions
       m.roughness = Math.max(m.roughness, 0.3);
+      if (m.normalMap) {                      // an HD character
+        m.normalMapType = THREE.ObjectSpaceNormalMap; m.normalScale.set(1, 1);
+        if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+        m.aoMapIntensity = 0.7; m.userData.hd = true;
+      }
     });
     md.scene = gltf.scene;
     if (md.auto) measureModel(md);
@@ -2632,6 +2655,7 @@ function buildBlenderCharacter(id, team, body, group, parts) {
   root.traverse(o => {
     if (!o.isMesh) return;
     o.material = o.material.clone();                              // every character gets its own paint
+    if (o.material.userData.hd) { o.userData.ownGeo = o.geometry; if (o.material.name === md.skin) o.material.userData = { hd: true, maps: { map: o.material.map, normalMap: o.material.normalMap, aoMap: o.material.aoMap, roughnessMap: o.material.roughnessMap, metalnessMap: o.material.metalnessMap }, mesh: o }; }
     if (o.material.name === md.skin) {
       if (md.teamPaint) { const c = new THREE.Color(teamColor(team)); o.material.color.copy(c); o.material.emissive.copy(c).multiplyScalar(0.18); }
       parts.skin.push(o.material);                                // the locker's Skins tab can repaint this
@@ -3543,6 +3567,8 @@ function applyLoadout(m, lo, team, number) {
     if (!sm.userData.base) sm.userData.base = { color: sm.color.getHex(), emissive: sm.emissive.getHex() };
     sm.color.setHex(sm.userData.base.color); sm.emissive.setHex(sm.userData.base.emissive);
     sm.map = null; sm.metalness = 0;
+    const hd = sm.userData.maps;                                   // HD skins: put the painted pictures back first
+    if (hd) { Object.assign(sm, hd); sm.userData.mesh.geometry = sm.userData.mesh.userData.ownGeo; if (skin.color !== undefined) sm.map = null; if (skin.pattern) { sm.normalMap = sm.aoMap = sm.roughnessMap = sm.metalnessMap = null; sm.userData.mesh.geometry = wrapGeometry(sm.userData.mesh.userData.ownGeo); } sm.roughness = hd.normalMap && !skin.pattern ? 1 : 0.5; }
     if (skin.color !== undefined) { sm.color.setHex(skin.color); sm.emissive.setHex(skin.glow || 0x111111); }
     if (skin.pattern) { sm.map = patternTex(skin.pattern); sm.color.setHex(0xffffff); sm.emissive.setHex(0x111111); }
     if (skin.metal) sm.metalness = skin.metal;
@@ -3551,7 +3577,7 @@ function applyLoadout(m, lo, team, number) {
   m.rainbow = !!skin.rainbow;
   // The Blender Big Nanner already wears a red jersey; hide it when you pick a different one
   if (m.nannerJersey) for (const o of m.nannerJersey) o.visible = !(lo.jersey && lo.jersey !== "none");
-  for (const mm of m.jerseyMeshes || []) if (mm.userData.ownMat) mm.material = mm.userData.ownMat;   // back to the character's own jersey
+  for (const mm of m.jerseyMeshes || []) if (mm.userData.ownMat) { mm.material = mm.userData.ownMat; if (mm.userData.ownGeo) mm.geometry = mm.userData.ownGeo; }   // back to the character's own jersey
   m.jerseyMeshes = [];
   // Jersey: a band around the middle with the player's number
   if (lo.jersey && lo.jersey !== "none" && !m.nojersey) {
@@ -3567,6 +3593,7 @@ function applyLoadout(m, lo, team, number) {
         if (nm !== "Jersey") continue;
         o.traverse(mm => {
           if (!mm.isMesh) return;
+          if (mm.userData.ownGeo) mm.geometry = wrapGeometry(mm.userData.ownGeo);
           const g = mm.geometry;
           if (!g.attributes.uv) {                              // a wrap-around picture position for each point
             const pos = g.attributes.position, uv = new Float32Array(pos.count * 2);
