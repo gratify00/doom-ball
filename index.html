@@ -4630,6 +4630,8 @@ addEventListener("keydown", e => {
   }
   if (e.code === "F4") { e.preventDefault(); camMode = camMode === "showcase" ? "broadcast" : "showcase"; }
 });
+// The HD arena lives in its own file. While we test it, it only loads when the web address ends with ?hd=1
+if (HD_ON) { const hs = document.createElement("script"); hs.src = "hd-arena.js"; document.body.appendChild(hs); }
 </script>
 <div id="turn"><div class="ph"></div>Turn your phone sideways to play</div>
 </body>
