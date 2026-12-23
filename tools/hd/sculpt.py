@@ -165,7 +165,7 @@ def build(parts,out,pfx,S=2048,mats=None,ao=1.0,debug=None):
     def jpg(im,q,s=None):
         if s: im=im.resize((s,s),Image.LANCZOS)
         b=io.BytesIO(); im.save(b,'WEBP',quality=q,method=5); return b.getvalue()
-    ims=[jpg(img(col),84),jpg(img(N3*.5+.5),86),jpg(img(np.stack([aoI,rgh,0*rgh],-1)),70,S//2)]
+    ims=[jpg(img(np.clip(col,0,1)**.80*1.06),84),jpg(img(N3*.5+.5),86),jpg(img(np.stack([aoI,rgh,0*rgh],-1)),70,S//2)]
     if debug: img(col).save(debug+'_col.png'); img(nor*.5+.5).save(debug+'_nor.png'); img(np.stack([aoI,rgh,0*rgh],-1)).save(debug+'_orm.png')
     write(parts,out,pfx,ims,mats or {}); return parts
 def write(parts,out,pfx,ims,mats):

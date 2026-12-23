@@ -2583,7 +2583,8 @@ function parseModel(id, md, buffer) {
       if (m.normalMap) {                      // an HD character
         m.normalMapType = THREE.ObjectSpaceNormalMap; m.normalScale.set(1, 1);
         if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-        m.aoMapIntensity = 0.7; m.userData.hd = true;
+        m.aoMapIntensity = 0.45; m.userData.hd = true;
+        m.emissiveMap = m.map; m.emissive.setHex(0x303030);       // a soft glow of its own colors, so the dark side never goes black
       }
     });
     md.scene = gltf.scene;
@@ -2655,7 +2656,7 @@ function buildBlenderCharacter(id, team, body, group, parts) {
   root.traverse(o => {
     if (!o.isMesh) return;
     o.material = o.material.clone();                              // every character gets its own paint
-    if (o.material.userData.hd) { o.userData.ownGeo = o.geometry; if (o.material.name === md.skin) o.material.userData = { hd: true, maps: { map: o.material.map, normalMap: o.material.normalMap, aoMap: o.material.aoMap, roughnessMap: o.material.roughnessMap, metalnessMap: o.material.metalnessMap }, mesh: o }; }
+    if (o.material.userData.hd) { o.userData.ownGeo = o.geometry; if (o.material.name === md.skin) o.material.userData = { hd: true, maps: { map: o.material.map, emissiveMap: o.material.emissiveMap, normalMap: o.material.normalMap, aoMap: o.material.aoMap, roughnessMap: o.material.roughnessMap, metalnessMap: o.material.metalnessMap }, mesh: o }; }
     if (o.material.name === md.skin) {
       if (md.teamPaint) { const c = new THREE.Color(teamColor(team)); o.material.color.copy(c); o.material.emissive.copy(c).multiplyScalar(0.18); }
       parts.skin.push(o.material);                                // the locker's Skins tab can repaint this
@@ -3568,7 +3569,7 @@ function applyLoadout(m, lo, team, number) {
     sm.color.setHex(sm.userData.base.color); sm.emissive.setHex(sm.userData.base.emissive);
     sm.map = null; sm.metalness = 0;
     const hd = sm.userData.maps;                                   // HD skins: put the painted pictures back first
-    if (hd) { Object.assign(sm, hd); sm.userData.mesh.geometry = sm.userData.mesh.userData.ownGeo; if (skin.color !== undefined) sm.map = null; if (skin.pattern) { sm.normalMap = sm.aoMap = sm.roughnessMap = sm.metalnessMap = null; sm.userData.mesh.geometry = wrapGeometry(sm.userData.mesh.userData.ownGeo); } sm.roughness = hd.normalMap && !skin.pattern ? 1 : 0.5; }
+    if (hd) { Object.assign(sm, hd); sm.userData.mesh.geometry = sm.userData.mesh.userData.ownGeo; if (skin.color !== undefined || skin.pattern) sm.emissiveMap = null; if (skin.color !== undefined) sm.map = null; if (skin.pattern) { sm.normalMap = sm.aoMap = sm.roughnessMap = sm.metalnessMap = null; sm.userData.mesh.geometry = wrapGeometry(sm.userData.mesh.userData.ownGeo); } sm.roughness = hd.normalMap && !skin.pattern ? 1 : 0.5; }
     if (skin.color !== undefined) { sm.color.setHex(skin.color); sm.emissive.setHex(skin.glow || 0x111111); }
     if (skin.pattern) { sm.map = patternTex(skin.pattern); sm.color.setHex(0xffffff); sm.emissive.setHex(0x111111); }
     if (skin.metal) sm.metalness = skin.metal;
