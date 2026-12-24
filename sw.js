@@ -1,7 +1,7 @@
 // Doom Ball offline helper.
 // The game page always tries the internet first (so you get the newest version), and falls back to the saved copy offline.
 // Characters and 3D libraries are saved the first time and reused, so the game opens fast and works with no signal.
-const CACHE = "doomball-v5";
+const CACHE = "doomball-v6";
 self.addEventListener("install", e => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {

@@ -17,7 +17,7 @@ with sync_playwright() as p:
     pg.add_init_script("window.__raf=[];window.requestAnimationFrame=f=>{window.__raf.push(f);return 1};window.HDSTEP=t=>{const q=window.__raf;window.__raf=[];q.forEach(f=>f(t))};")
     pg.goto('http://127.0.0.1:8123/index.html'); 
     t0=time.time()
-    try: pg.evaluate("()=>{window.__k=setInterval(()=>{if(window.HDA&&HDA.ready)clearInterval(window.__k);else HDSTEP(performance.now())},300)}");pg.wait_for_function('window.HDA&&(HDA.ready||HDA.err)',timeout=150000,polling=500)
+    try: pg.evaluate("()=>{window.__k=setInterval(()=>{if(window.HDA&&HDA.ready)clearInterval(window.__k);else HDSTEP(performance.now())},300)}");pg.wait_for_function('window.HDA&&(HDA.ready&&Object.values(MODELS).every(m=>m.scene||m.failed))',timeout=150000,polling=500)
     except Exception as e: print('NOT READY','\n'.join(dict.fromkeys(log))[:5000]); sys.exit()
     print('ready',round(time.time()-t0,1))
     pg.add_style_tag(content='#splash,#menu,#locker,#bar,h1,#touch,.sub{display:none!important}canvas#game,canvas#hud{position:fixed!important;inset:0;width:100vw!important;height:100vh!important;max-width:none!important;z-index:50}canvas#hud{z-index:51;display:none}')

@@ -124,11 +124,20 @@ def raster(uv,t,S):
             pid[y0:y1,x0:x1][m]=i; bc[y0:y1,x0:x1][m]=np.stack([w0,w1,w2],-1)[m]
     return pid,bc
 def build(parts,out,pfx,S=2048,mats=None,ao=1.0,debug=None):
-    for p in parts: p.mesh(); print(p.name,len(p.t))
+    ok=[]
+    for p in parts:
+        try: p.mesh(); ok.append(p)
+        except ValueError: print('!! EMPTY',p.name)
+        else:
+            b=p.F.v; e=min(b[0].min(),b[-1].min(),b[:,0].min(),b[:,-1].min(),b[:,:,0].min(),b[:,:,-1].min())
+            if e<0: print('!! CLIPPED',p.name)
+    parts=ok
     lo=np.min([p.lo for p in parts],0)-.1; hi=np.max([p.hi for p in parts],0)+.1; h=.022
     sc=None
     ax=[np.arange(lo[i],hi[i]+h,h,dtype=F) for i in range(3)]; scene=np.full([len(a) for a in ax],9,F)
+    WORN=('Beanie','Crown','Gems','Hat','Headband')      # these can be taken off, so they must not leave a shadow behind
     for p in parts:       # merge the part fields into one scene field for soft contact shadows
+        if p.name in WORN: continue
         i0=[np.searchsorted(ax[i],p.lo[i]) for i in range(3)]; i1=[np.searchsorted(ax[i],p.hi[i]) for i in range(3)]
         g=np.stack(np.meshgrid(*[ax[i][i0[i]:i1[i]] for i in range(3)],indexing='ij'),-1).reshape(-1,3)
         s=tuple(slice(i0[i],i1[i]) for i in range(3)); scene[s]=np.minimum(scene[s],p.F(g).reshape(scene[s].shape))
@@ -139,7 +148,7 @@ def build(parts,out,pfx,S=2048,mats=None,ao=1.0,debug=None):
     for p in parts: at.add_mesh(p.v*p.weight,p.t,p.F.normal(p.v))
     co=xatlas.ChartOptions(); co.max_iterations=2; po=xatlas.PackOptions(); po.resolution=S; po.padding=4; po.bilinear=True
     at.generate(co,po); print('atlas',at.width,at.height,at.chart_count,'util',at.utilization)
-    col=np.zeros((S,S,3),F);nor=np.zeros((S,S,3),F);nor[...,2]=1;rgh=np.full((S,S),.6,F);aoI=np.ones((S,S),F);mask=np.zeros((S,S),bool)
+    met=np.zeros((S,S),F);col=np.zeros((S,S,3),F);nor=np.zeros((S,S,3),F);nor[...,2]=1;rgh=np.full((S,S),.6,F);aoI=np.ones((S,S),F);mask=np.zeros((S,S),bool)
     for i,p in enumerate(parts):
         vm,t,uv=at[i]; uv=uv*[at.width/max(at.width,at.height),at.height/max(at.width,at.height)]
         p.ov=p.v[vm];p.ot=t.astype(np.uint32);p.ouv=uv.astype(F);p.on=p.F.normal(p.ov)
@@ -156,18 +165,20 @@ def build(parts,out,pfx,S=2048,mats=None,ao=1.0,debug=None):
         occ=0
         for d,w in ((.03,.30),(.07,.30),(.14,.25),(.26,.2)): occ=occ+w*np.clip((d-look(P+N*d))/d,0,1)
         o=np.clip(1-occ*1.05,0.12,1)
-        c,r=p.paint(P,N); c=np.clip(c,0,1)
+        pr_=p.paint(P,N); c,r=pr_[:2]; c=np.clip(c,0,1)
+        if len(pr_)>2: met[m]=pr_[2]
         tint=o[:,None]**(ao*np.array([.62,.85,.95]))       # shadows lean warm, like light inside skin
         col[m]=c*tint; nor[m]=D; rgh[m]=r; aoI[m]=o; mask|=m
-    idx=distance_transform_edt(~mask,return_distances=False,return_indices=True); col,nor,rgh,aoI=[x[idx[0],idx[1]] for x in (col,nor,rgh,aoI)]
+    idx=distance_transform_edt(~mask,return_distances=False,return_indices=True); col,nor,rgh,aoI,met=[x[idx[0],idx[1]] for x in (col,nor,rgh,aoI,met)]
     img=lambda a: Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8))
     N3=np.stack([nor[...,0],nor[...,2],-nor[...,1]],-1)              # game space (y up)
     def jpg(im,q,s=None):
         if s: im=im.resize((s,s),Image.LANCZOS)
         b=io.BytesIO(); im.save(b,'WEBP',quality=q,method=5); return b.getvalue()
-    ims=[jpg(img(np.clip(col,0,1)**.80*1.06),84),jpg(img(N3*.5+.5),86),jpg(img(np.stack([aoI,rgh,0*rgh],-1)),70,S//2)]
-    if debug: img(col).save(debug+'_col.png'); img(nor*.5+.5).save(debug+'_nor.png'); img(np.stack([aoI,rgh,0*rgh],-1)).save(debug+'_orm.png')
-    write(parts,out,pfx,ims,mats or {}); return parts
+    ims=[jpg(img(np.clip(col,0,1)**.80*1.06),84),jpg(img(N3*.5+.5),86),jpg(img(np.stack([aoI,rgh,met],-1)),70,S//2)]
+    if debug: img(col).save(debug+'_col.png'); img(nor*.5+.5).save(debug+'_nor.png'); img(np.stack([aoI,rgh,met],-1)).save(debug+'_orm.png')
+    write(parts,out,pfx,ims,mats or {})
+    L=S//2; write(parts,out.replace('.glb','_lite.glb'),pfx,[jpg(img(np.clip(col,0,1)**.80*1.06),80,L),jpg(img(N3*.5+.5),80,L),jpg(img(np.stack([aoI,rgh,met],-1)),66,L//2)],mats or {}); return parts
 def write(parts,out,pfx,ims,mats):
     B=bytearray();bv=[];acc=[]
     def view(d,tgt=None,stride=None):
@@ -180,7 +191,7 @@ def write(parts,out,pfx,ims,mats):
     images=[{'mimeType':'image/webp','bufferView':view(i)} for i in ims]
     names=list(dict.fromkeys(p.mat for p in parts)); M=[]
     for n in names:
-        x=mats.get(n,{}); M.append({'name':pfx+n,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':x.get('metal',0),'roughnessFactor':1,'metallicRoughnessTexture':{'index':2}},'normalTexture':{'index':1},'occlusionTexture':{'index':2},**({'emissiveFactor':x['emit']} if 'emit' in x else {}),'extras':{'hd':1}})
+        x=mats.get(n,{}); M.append({'name':pfx+n,'pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':1,'roughnessFactor':1,'metallicRoughnessTexture':{'index':2}},'normalTexture':{'index':1},'occlusionTexture':{'index':2},**({'emissiveFactor':x['emit']} if 'emit' in x else {}),'extras':{'hd':1}})
         if x.get('metal'): M[-1]['pbrMetallicRoughness'].pop('metallicRoughnessTexture'); M[-1]['pbrMetallicRoughness']['roughnessFactor']=x.get('rough',.35)
     meshes=[];nodes=[]
     for p in parts:

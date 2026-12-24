@@ -412,6 +412,7 @@ const CHARACTERS = {
   bear:    { label: "Bruno",    shout: null, power: "smoosh", pname: "Smoosh Slam",  rar: "legendary", cost: 600, pcost: 400, icon: "🐻", scale: 1.3, hat: { y: 68, z: 0, s: 1.05 }, face: { y: 50, z: 19 }, jr: 22.6, jy: 32 },
   dragon:  { label: "Nova",     shout: null, power: "nova",   pname: "Supernova",    rar: "legendary", ach: "wins10", pcost: 400, icon: "🐉", hat: { y: 61, z: 0, s: 0.9 }, face: { y: 40, z: 19 }, jr: 19.2 },
   steam:   { label: "Sizzle",   shout: "SIZZLE!", power: "steam", pname: "Steam Blast", rar: "legendary", pcost: 0, icon: "\u2668\ufe0f", hat: { y: 72, z: 0, s: 1 }, face: { y: 56, z: 15 }, jr: 18.4 },   // Brandon's own: half water, half fire (free!)
+  bolt:    { label: "Bolt",     shout: "BOOM!", power: "bolt", pname: "Lightning Dash", rar: "legendary", pcost: 0, icon: "\u26a1", hat: { y: 72, z: 0, s: 1 }, face: { y: 56, z: 10 }, jr: 18.4 },   // Brandon's own: a living lightning bolt (free!)
   king:    { label: "King Cosmo", shout: null, power: "timestop", pname: "Time Stop", rar: "legendary", ach: "hard3", pcost: 400, icon: "👑", hat: { y: 70, z: 0, s: 0.95 }, face: { y: 41, z: 24.5 }, jr: 20.2 },
 };
 const RARITIES = { starter: ["Starter", "#9aa3d0"], common: ["Common", "#b8c0d8"], rare: ["Rare", "#4da6ff"], epic: ["Epic", "#c46bff"], legendary: ["Legendary", "#ffc400"] };
@@ -435,6 +436,7 @@ const POWERS = {
   slow:     { desc: "The other team moves in slow motion.", cd: 960 },
   nova:     { desc: "Your next shot can't miss AND is worth triple points.", cd: 1200 },
   timestop: { desc: "Freeze the whole other team for a few seconds.", cd: 1500 },
+  bolt:     { desc: "Turn into lightning and flash across the court! Anybody in your path gets zapped, freezes and drops the ball.", cd: 780 },
   steam:    { desc: "Water + fire = STEAM! A burst of steam freezes nearby players, and your next shot is worth double.", cd: 960 },
 };
 function characterKind(team) {
@@ -869,6 +871,19 @@ function usePower(p) {
     for (const q of foes) if (dist(q) < range) hit(q, () => { q.freeze = steps; addPopup(fx === "timestop" ? "TIME STOP!" : "FROZEN!", q.x, q.y, "#9fe8ff", 26); });
     say(ch.pname.toUpperCase() + "!", "#9fe8ff");
   }
+  else if (fx === "bolt") {                          // flash to a new spot, zapping everybody along the way
+    const x0 = p.x, y0 = p.y, far = 190 * lk, ux = p.fx / l, uy = p.fy / l;
+    p.x = Math.max(COURT.x + 14, Math.min(COURT.x + COURT.w - 14, x0 + ux * far)); p.y = Math.max(COURT.y + 14, Math.min(COURT.y + COURT.h - 14, y0 + uy * far));
+    const dx = p.x - x0, dy = p.y - y0, len2 = dx * dx + dy * dy || 1;
+    for (const q of foes) {
+      const t = Math.max(0, Math.min(1, ((q.x - x0) * dx + (q.y - y0) * dy) / len2));       // the closest point on the lightning's path
+      if (Math.hypot(q.x - x0 - dx * t, q.y - y0 - dy * t) < 62) hit(q, () => {
+        if (ball.mode === "held" && ball.holder === q) { ball.mode = "loose"; ball.holder = null; ball.vx = ux * 3; ball.vy = uy * 3; ball.h = 2; ball.vh = 4; ball.cooldown = 12; }
+        q.freeze = Math.round(60 * lk); addPopup("ZAPPED!", q.x, q.y, "#fff35a", 28);
+      });
+    }
+    p.shield = Math.max(p.shield, 25); lightningFlash(x0, y0, p.x, p.y); say("LIGHTNING DASH!", "#fff35a");
+  }
   else if (fx === "steam") {                         // half water, half fire: freeze whoever is close AND power up the next shot
     for (const q of foes) if (dist(q) < 170 * lk) hit(q, () => { q.freeze = Math.round(80 * lk); addPopup("STEAMED!", q.x, q.y, "#e8f6ff", 26); });
     p.next = { sure: false, mult: 2 };
@@ -941,6 +956,7 @@ function aiPower(p) {
   else if (fx === "slow") go = foeHas && near(300);
   else if (fx === "timestop") go = foeHas;
   else if (fx === "fire" || fx === "sure" || fx === "nova") go = mine && hoopD < 320;
+  else if (fx === "bolt") go = (mine && p.moving && hoopD > 220) || (foeHas && near(150));
   else if (fx === "steam") go = near(130) || (mine && hoopD < 300);
   if (go) usePower(p);
 }
@@ -2550,14 +2566,38 @@ const MODELS = {
 };
 // The rest of the cast lives in separate model files next to this page (models/<id>.glb). They load in the background.
 // Each one is built in Blender with the same part names, so this one loader can dress, swing and animate all of them.
-const NEW_CAST = ["steam", "alien", "penguin", "bunny", "sprout", "rock", "chick", "snowman", "imp", "robot", "octopus", "ghost", "dino", "wizcat", "cloud", "clock", "bear", "dragon", "king"];
-const MODEL_PFX = { steam: "Siz_", alien: "Bli_", penguin: "Pen_", bunny: "Bun_", sprout: "Spr_", rock: "Rok_", chick: "Chk_", snowman: "Sno_", imp: "Imp_", robot: "Rob_", octopus: "Oct_", ghost: "Gho_", dino: "Din_", wizcat: "Wiz_", cloud: "Clo_", clock: "Clk_", bear: "Bea_", dragon: "Dra_", king: "Kng_" };
+const NEW_CAST = ["steam", "bolt", "alien", "penguin", "bunny", "sprout", "rock", "chick", "snowman", "imp", "robot", "octopus", "ghost", "dino", "wizcat", "cloud", "clock", "bear", "dragon", "king"];
+const MODEL_PFX = { steam: "Siz_", bolt: "Blt_", alien: "Bli_", penguin: "Pen_", bunny: "Bun_", sprout: "Spr_", rock: "Rok_", chick: "Chk_", snowman: "Sno_", imp: "Imp_", robot: "Rob_", octopus: "Oct_", ghost: "Gho_", dino: "Din_", wizcat: "Wiz_", cloud: "Clo_", clock: "Clk_", bear: "Bea_", dragon: "Dra_", king: "Kng_" };
 for (const id of NEW_CAST) MODELS[id] = { url: "models/" + id + ".glb", pfx: MODEL_PFX[id], scale: 25, skin: MODEL_PFX[id] + "skin", legTop: 1.08, auto: true };
 // HD characters: sculpted in high detail, with painted pictures (color, bumps, shininess) wrapped onto them.
 // (Add ?hd=0 to the web address to see the old models and the old arena.)
-const HD_CAST = ["dino"];
+const HD_CAST = [...NEW_CAST, "banana"];
 const HD_ON = typeof location !== "undefined" && !/[?&]hd=0/.test(String(location.search || ""));
-if (HD_ON) for (const id of HD_CAST) MODELS[id].url = "models/" + id + "_hd.glb";
+// Phones and tablets get the "lite" files: same shapes, smaller pictures, faster to download
+const HD_SIZE = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches ? "_lite" : "_hd";
+if (HD_ON) {
+  MODELS.banana = { pfx: "Ban_", scale: 25, skin: "Ban_skin", legTop: 1.08, auto: true };
+  NEW_CAST.unshift("banana");
+  for (const id of HD_CAST) MODELS[id].url = "models/" + id + HD_SIZE + ".glb";
+}
+// Where hats sit on heads that have tall ears or antennae
+const HAT_TOP = { bunny: 61, alien: 64, wizcat: 61, bear: 61.5, ghost: 63, sprout: 62, imp: 61 };
+// Lightning! A bright zig-zag that flashes for a moment (Bolt's power)
+const flashes = [];
+function lightningFlash(x0, y0, x1, y1) {
+  try {
+    const g = new THREE.Group();
+    for (let k = 0; k < 3; k++) {
+      const n = 9, pts = []; for (let i = 0; i <= n; i++) { const t = i / n, w = i && i < n ? 1 : 0; pts.push(new THREE.Vector3(x0 + (x1 - x0) * t + (Math.random() - .5) * 26 * w, 32 + (Math.random() - .5) * 34 * w, y0 + (y1 - y0) * t + (Math.random() - .5) * 26 * w)); }
+      const c = k ? new THREE.Color(0.5, 1.9, 2.6) : new THREE.Color(3, 2.9, 1.6), m = new THREE.MeshBasicMaterial({ color: c, transparent: true });
+      for (let i = 0; i < n; i++) { const d = pts[i + 1].clone().sub(pts[i]), len = d.length(), o = new THREE.Mesh(new THREE.CylinderGeometry(k ? .9 : 2.4, k ? .9 : 2.4, len, 6), m); o.position.copy(pts[i]).addScaledVector(d, .5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(o); }
+    }
+    tiltInner.add(g); flashes.push({ g, t: Date.now() });
+  } catch (e) { /* no 3D here: the power still works */ }
+}
+function animateFlashes() {
+  for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i], a = (Date.now() - f.t) / 380; f.g.visible = Math.random() > a * .7; f.g.children.forEach(o => { o.material.opacity = Math.max(0, 1 - a); }); if (a >= 1) { tiltInner.remove(f.g); f.g.children.forEach(o => { o.geometry.dispose(); o.material.dispose(); }); flashes.splice(i, 1); } }
+}
 // A copy of a shape whose picture position wraps around like a soup label (for locker jerseys and patterned skins)
 function wrapGeometry(g) {
   if (g.userData.wrapped) return g.userData.wrapped;
@@ -2584,11 +2624,13 @@ function parseModel(id, md, buffer) {
         m.normalMapType = THREE.ObjectSpaceNormalMap; m.normalScale.set(1, 1);
         if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
         m.aoMapIntensity = 0.45; m.userData.hd = true;
-        m.emissiveMap = m.map; m.emissive.setHex(0x303030);       // a soft glow of its own colors, so the dark side never goes black
+        const lit = /glow$/.test(m.name);                    // fire, lightning, screens: these really shine
+        m.emissiveMap = m.map; m.emissive.setHex(lit ? 0xffffff : 0x303030); if (lit) m.emissiveIntensity = 1.15;       // a soft glow of its own colors, so the dark side never goes black
       }
     });
     md.scene = gltf.scene;
     if (md.auto) measureModel(md);
+    if (HD_ON && md.hat && HAT_TOP[id]) md.hat.y = HAT_TOP[id];
     if (typeof window !== "undefined" && window.__dbg) window.__dbg("model ready: " + id);
     try { if (screen === "locker" && lockerMesh) { newLockerMesh(); refreshPreview(); } } catch (e) { /* not in the locker */ }
     try { if (players.some(p => p.mesh && p.mesh.kind === id && !p.mesh.fromModel)) buildPlayerMeshes(); } catch (e) { /* no players yet */ }   // title screen, menu or game: swap in the new model
@@ -3569,7 +3611,7 @@ function applyLoadout(m, lo, team, number) {
     sm.color.setHex(sm.userData.base.color); sm.emissive.setHex(sm.userData.base.emissive);
     sm.map = null; sm.metalness = 0;
     const hd = sm.userData.maps;                                   // HD skins: put the painted pictures back first
-    if (hd) { Object.assign(sm, hd); sm.userData.mesh.geometry = sm.userData.mesh.userData.ownGeo; if (skin.color !== undefined || skin.pattern) sm.emissiveMap = null; if (skin.color !== undefined) sm.map = null; if (skin.pattern) { sm.normalMap = sm.aoMap = sm.roughnessMap = sm.metalnessMap = null; sm.userData.mesh.geometry = wrapGeometry(sm.userData.mesh.userData.ownGeo); } sm.roughness = hd.normalMap && !skin.pattern ? 1 : 0.5; }
+    if (hd) { Object.assign(sm, hd); sm.userData.mesh.geometry = sm.userData.mesh.userData.ownGeo; if (skin.color !== undefined || skin.pattern) sm.emissiveMap = null; if (skin.color !== undefined) sm.map = null; if (skin.pattern) { sm.normalMap = sm.aoMap = sm.roughnessMap = sm.metalnessMap = null; sm.userData.mesh.geometry = wrapGeometry(sm.userData.mesh.userData.ownGeo); } sm.roughness = hd.normalMap && !skin.pattern ? 1 : 0.5; if (hd.metalnessMap && !skin.pattern && skin.color === undefined) sm.metalness = 1; }
     if (skin.color !== undefined) { sm.color.setHex(skin.color); sm.emissive.setHex(skin.glow || 0x111111); }
     if (skin.pattern) { sm.map = patternTex(skin.pattern); sm.color.setHex(0xffffff); sm.emissive.setHex(0x111111); }
     if (skin.metal) sm.metalness = skin.metal;
@@ -3627,6 +3669,8 @@ function applyLoadout(m, lo, team, number) {
       m.body.add(j); m.cosm.push(j);
     }
   }
+  // A new hat replaces the one they were born with (crowns, beanies, wizard hats)
+  if (m.fromModel) m.body.traverse(o => { if (/_(Crown|Gems|Hat|Beanie|Headband)$/.test(o.name)) o.visible = !lo.hat || lo.hat === "none" || lo.hat === "shades"; });
   // Hat or glasses
   if (lo.hat && lo.hat !== "none") {
     let h, spot = (m.model && m.model.hat) || HAT_SPOT[m.kind] || HAT_SPOT.blob;
@@ -3971,6 +4015,7 @@ function updateCamera(dtScale = 1) {
    5. DRAWING: update the 3D shapes to match the game, every frame
    ===================================================== */
 function render3D(now, dtScale = 1) {
+  animateFlashes();
   // dtScale = how many "60 per second" frames just passed (1 on a normal screen, 0.5 on a 120 Hz screen)
   const spinK = dtScale * CONFIG.GAME_SPEED;
   const turnK = 1 - Math.pow(1 - 0.25, dtScale);
@@ -4016,7 +4061,7 @@ function render3D(now, dtScale = 1) {
     } else if (p.slip > 0) {
       lift = Math.sin(Math.PI * prog) * 16 * hk;                    // fly up...
       m.body.rotation.x = -Math.sin(Math.PI * prog) * 1.3;            // ...and land on your back
-    } else if (m.kind === "banana") {
+    } else if (m.kind === "banana" && !HD_ON) {
       // Big Nanner bounces on his stem: higher hops while running, a little boing when standing
       if (p.moving) {
         lift = Math.abs(Math.sin(p.stride * 0.7)) * 14 * hk;

@@ -112,4 +112,11 @@ for i in range(7):
 parts.append(Part('TailSpikes',U(.004,*TS),(-.1,.18,.5),(.34,1.42,1.16),.0105,1300,lambda P,N:(mix(np.tile(OR,(len(P),1)),hexc(0xffd86a),ss(.3,1.0,N[:,2])),np.full(len(P),.4,F)),lambda P,N:.004*fbm(P,26,3),'misc',.8))
 parts+=gear(pal,dict(pelvis=pel),dict(num='99',skin=lambda P,N:(paintskin(P,N)[0],np.full(len(P),.5,F)),skin_det=ldet))
 sh_=next(p for p in parts if p.name=='Shorts'); f0=sh_.f; sh_.f=cut(f0,lambda P:tail(P)-.004,.012)
+# bigger head, set lower, to match the rest of the cast
+k_,piv,mv=1.18,A(0,0,1.93),A(0,0,1.93-.115); inv=lambda P:(P-mv)/k_+piv
+for p in parts:
+    if p.name in('Head','Teeth','Tongue','Spikes') or p.name.startswith('Eye_'):
+        p.f=(lambda f:lambda P:f(inv(P))*k_)(p.f);p.lo=(A(*p.lo)-piv)*k_+mv;p.hi=(A(*p.hi)-piv)*k_+mv;p.h*=1.1
+        p.paint=(lambda g:lambda P,N:g(inv(P),N))(p.paint)
+        if p.detail: p.detail=(lambda g:lambda P,N:g(inv(P),N)*k_)(p.detail)
 if __name__=='__main__': build(parts,'dino.glb','Din_',S,mats={'misc':{},'eye':{}},debug='dino')
