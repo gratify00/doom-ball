@@ -124,7 +124,7 @@
 </head>
 <body>
 <h1 aria-label="Doom Ball">D<span class="ob" role="img" aria-label="o"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f08a24" stroke="#1a1a1a" stroke-width="1.6"/><path d="M12 1v22M1 12h22M4 4.5c5 3.5 5 11.5 0 15M20 4.5c-5 3.5-5 11.5 0 15" fill="none" stroke="#1a1a1a" stroke-width="1.4"/></svg></span><span class="ob" role="img" aria-label="o"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#f08a24" stroke="#1a1a1a" stroke-width="1.6"/><path d="M12 1v22M1 12h22M4 4.5c5 3.5 5 11.5 0 15M20 4.5c-5 3.5-5 11.5 0 15" fill="none" stroke="#1a1a1a" stroke-width="1.4"/></svg></span>M BALL</h1>
-<div class="sub">Step 9: the Neon Arena! An all-new 3D cast made in Blender, glowing court, live Jumbotron. Press C for the action camera.</div>
+<div class="sub">Step 12: the HD Arena! Shiny hardwood, a sculpted alien crowd and a view of deep space. Press C for the action camera.</div>
 
 <div id="wrap">
   <canvas id="game" width="960" height="540" aria-label="3D basketball arena"></canvas>
@@ -2554,9 +2554,9 @@ const NEW_CAST = ["steam", "alien", "penguin", "bunny", "sprout", "rock", "chick
 const MODEL_PFX = { steam: "Siz_", alien: "Bli_", penguin: "Pen_", bunny: "Bun_", sprout: "Spr_", rock: "Rok_", chick: "Chk_", snowman: "Sno_", imp: "Imp_", robot: "Rob_", octopus: "Oct_", ghost: "Gho_", dino: "Din_", wizcat: "Wiz_", cloud: "Clo_", clock: "Clk_", bear: "Bea_", dragon: "Dra_", king: "Kng_" };
 for (const id of NEW_CAST) MODELS[id] = { url: "models/" + id + ".glb", pfx: MODEL_PFX[id], scale: 25, skin: MODEL_PFX[id] + "skin", legTop: 1.08, auto: true };
 // HD characters: sculpted in high detail, with painted pictures (color, bumps, shininess) wrapped onto them.
-// While we test, they only show when the web address ends with ?hd=1
+// (Add ?hd=0 to the web address to see the old models and the old arena.)
 const HD_CAST = ["dino"];
-const HD_ON = typeof location !== "undefined" && /[?&]hd=1/.test(String(location.search || ""));
+const HD_ON = typeof location !== "undefined" && !/[?&]hd=0/.test(String(location.search || ""));
 if (HD_ON) for (const id of HD_CAST) MODELS[id].url = "models/" + id + "_hd.glb";
 // A copy of a shape whose picture position wraps around like a soup label (for locker jerseys and patterned skins)
 function wrapGeometry(g) {
@@ -4630,8 +4630,8 @@ addEventListener("keydown", e => {
   }
   if (e.code === "F4") { e.preventDefault(); camMode = camMode === "showcase" ? "broadcast" : "showcase"; }
 });
-// The HD arena lives in its own file. While we test it, it only loads when the web address ends with ?hd=1
-if (HD_ON) { const hs = document.createElement("script"); hs.src = "hd-arena.js"; document.body.appendChild(hs); }
+// The HD arena lives in its own file. It only shows (and only downloads) with Fancy graphics.
+if (HD_ON && document.body && document.body.appendChild) { const hs = document.createElement("script"); hs.src = "hd-arena.js"; document.body.appendChild(hs); }
 </script>
 <div id="turn"><div class="ph"></div>Turn your phone sideways to play</div>
 </body>

@@ -386,7 +386,16 @@
   };
   // Hook into the game
   const oldFrame = renderFrame, oldCrowd = animateCrowd, oldCam = updateCamera; let lastCheer = 0, last = 0;
-  renderFrame = function () { if (HDA.ready) setHD(gfxMode === "fancy"); if (HDA.on && HDA.ready) drawHD(); else oldFrame(); };
+  let started = false, slowT = 0, slowN = 0, tries = 0, before = 0;
+  function begin() { if (started || HDA.manual) return; started = true; HDA.start("models/").catch(e => console.warn("HD arena could not load, keeping the simple one:", e && e.message)); }
+  // If the computer can't keep up, draw a little less sharply. If that doesn't help, go back (then the slowness is something else).
+  function keepSmooth() {
+    const n = performance.now(); if (n - slowT < 4000) { slowN++; return; }
+    const fps = slowN * 1000 / (n - slowT), steady = slowT && n - slowT < 4600; slowT = n; slowN = 0; if (!steady || document.hidden || tries > 2) return;
+    if (before) { if (fps < before * 1.15) { HDA.quality /= .72; tries = 9; } before = 0; return; }
+    if (fps < 48) { before = fps; HDA.quality *= .72; tries++; }
+  }
+  renderFrame = function () { if (gfxMode === "fancy") begin(); if (HDA.on && HDA.ready) keepSmooth(); if (HDA.ready) setHD(gfxMode === "fancy"); if (HDA.on && HDA.ready) drawHD(); else oldFrame(); };
   animateCrowd = function (now, dt) {
     if (!HDA.on) { oldCrowd(now, dt); return; }
     cheer *= Math.pow(0.985, dt); if (cheer > lastCheer + .3) uWave.value.set(ball.x, 0, ball.y, 0); lastCheer = cheer; uCheer.value = Math.min(1.5, cheer < .02 ? 0 : cheer); time.value = now * .001 % 3600; uWave.value.w += Math.min(.1, (now - last) * .001); last = now;
@@ -397,5 +406,4 @@
     if (HDA.on && screen === "splash") { const t = Date.now() * .00007, r = 430 + Math.sin(t * 2.3) * 60; camPos.set(480 + Math.cos(t) * r, 172 + Math.sin(t * 1.7) * 26, 290 + Math.sin(t) * r * .72); camLook.set(480, 96, 262); camera.position.copy(camPos); camera.lookAt(camLook); return; }
     oldCam(dt);
   };
-  if (!HDA.manual) HDA.start("models/").catch(e => console.warn("HD arena could not load, keeping the simple one:", e && e.message));
 })();
